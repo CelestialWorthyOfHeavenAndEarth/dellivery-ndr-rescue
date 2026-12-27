@@ -2,9 +2,8 @@ import { TMS } from '../lib/tms.mjs'
 import { dayAt, validDate } from '../public/core/intent.mjs'
 import assert from 'node:assert/strict'
 
-const base = process.argv[2] || 'http://127.0.0.1:3080'
-const key = process.env.TMS_API_KEY
-if (!key) throw Error('Set TMS_API_KEY to a disposable sandbox tenant')
+import { fixture } from './fixture.mjs'
+const { base, key } = await fixture()
 const tms = new TMS(key)
 const run = async (path, body) => {
   const response = await fetch(base + '/api/eval/conversations' + path, {
@@ -32,7 +31,11 @@ for (const [reason, messages, type] of flows) {
     crypto.randomUUID(),
   )
   const start = await run('', { awb: e.awb, tms_api_key: key })
-  assert.ok(start.conversation_id && start.messages[0]?.text)
+  assert.ok(start.conversation_id)
+  assert.ok(
+    start.messages[0]?.text,
+    'No opening. If this test contact opted out previously, run with --fresh.',
+  )
   const send = (text) => run('/' + start.conversation_id + '/messages', { text })
   for (const text of messages) {
     const out = await send(text.replace('PIN', e.address.pincode))
@@ -56,7 +59,19 @@ for (const [reason, messages, type] of flows) {
     assert.equal(after.payment_mode.toLowerCase(), 'prepaid_pending')
     assert.ok(after.timeline.some((e) => e.event === 'PAYMENT_LINK_SENT'))
   }
-  if (type === 'opt_out') assert.ok(after.opted_out)
+  if (type === 'opt_out') {
+    assert.ok(after.opted_out)
+    const sibling = await tms.call(
+      '/sandbox/ndr',
+      { reason_code: 'ADDRESS_ISSUE', language: 'en', customer_name: 'QA second order' },
+      crypto.randomUUID(),
+    )
+    if (sibling.customer.phone === e.customer.phone) {
+      const blocked = await run('', { awb: sibling.awb, tms_api_key: key })
+      assert.deepEqual(blocked.messages, [])
+      console.log('STOP suppressed a new shipment for the same contact')
+    }
+  }
   if (type === 'address_update') assert.ok(after.address.line1 === 'Flat 15, Lotus Street')
   if (type === 'rto') assert.match(after.status, /rto|return/i)
 }

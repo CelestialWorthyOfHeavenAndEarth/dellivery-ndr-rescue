@@ -53,11 +53,13 @@ The second hook returns `{"messages":[{"text":"..."}]}` after processing. Send t
 | --- | --- |
 | Branches, dates, consent, retries, HTTP and isolation | `npm test` |
 | Replay the pilot pack | Extract `sample_conversations.jsonl` locally and run `node scripts/eval.mjs path/to/sample_conversations.jsonl` |
-| Five real TMS outcomes | Set `TMS_API_KEY` in `.env.local`, run the local server, then `npm run smoke` |
-| Pagination, private chat and takeover | `node --env-file=.env.local scripts/desk-smoke.mjs` |
+| Five real TMS outcomes | Start the local server, then run `npm run smoke -- --fresh` |
+| Pagination, private chat and takeover | `node scripts/desk-smoke.mjs --fresh` |
 | Test a deployment | Pass its base URL as the first argument after either smoke script's filename. Use only your own trusted deployment. |
 
-Live checks create **new shipments and change their sandbox records**. Use a disposable tenant. The 30 requests/minute limit includes external QA reads and may delay checks. The lost-response regression injects a committed write followed by a dropped response and asserts one stored booking after retry and recovery.
+Live checks create **new shipments and change their sandbox records**. Use a disposable tenant. The `--fresh` option provisions an isolated test tenant without printing or saving its key. Omit it to supply your own disposable `TMS_API_KEY`. The sandbox may reuse the same phone across different newly generated AWBs, so a prior STOP can legitimately suppress the next opening. The suite runs opt-out last and checks that a later shipment for the same contact stays silent.
+
+The 30 requests/minute limit includes external QA reads and may delay checks. The lost-response regression injects a committed write followed by a dropped response and asserts one stored booking after retry and recovery.
 
 ## Replay results
 

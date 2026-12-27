@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { dayAt, validDate } from '../public/core/intent.mjs'
 import { TMS } from '../lib/tms.mjs'
 
-const base = process.argv[2] || 'http://127.0.0.1:3080'
-const key = process.env.TMS_API_KEY
+import { fixture } from './fixture.mjs'
+const { base, key } = await fixture()
 const tms = new TMS(key)
 let cookie = ''
 async function request(endpoint, body, auth = true) {

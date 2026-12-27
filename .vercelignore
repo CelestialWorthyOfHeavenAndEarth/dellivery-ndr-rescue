@@ -6,6 +6,7 @@ work
 *.jsonl
 *.zip
 test
+scripts
 docs
 .git
 .github
