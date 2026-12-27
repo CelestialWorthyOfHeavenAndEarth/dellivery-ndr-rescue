@@ -353,7 +353,11 @@ async function refresh() {
 async function sendOp(op, text = '', caseId = id) {
   const c = rows.find((r) => r.id === caseId)
   if (mode === 'demo') {
-    if (op === 'customer') await turn(c, text, fake)
+    if (op === 'customer')
+      await turn(c, text, {
+        ...fake,
+        interpret: async (cues) => (await api('demo/intent', cues)).hint,
+      })
     else {
       const error = operate(c, op, text)
       if (error) throw Error(error)
@@ -421,7 +425,7 @@ async function handle(action, value) {
       modal(
         'Data source',
         mode === 'demo'
-          ? `<p>This demo stores simulated chats in this browser. Use fictional addresses only. Connect a Dellivery test tenant to poll live NDRs and write confirmed actions.</p><form data-form="connect"><label>Sandbox API key<input type="password" autocomplete="off" required name="key" placeholder="Paste your sandbox key"></label><button class="primary">Connect sandbox</button></form><p class="hint">Connecting starts polling for this tenant. You can pause it by disconnecting.</p>`
+          ? `<p>Demo chats are stored in this browser. Use fictional data only. For unclear replies, Groq can interpret filtered delivery words. Connect a Dellivery test tenant to poll live NDRs and write confirmed actions.</p><form data-form="connect"><label>Sandbox API key<input type="password" autocomplete="off" required name="key" placeholder="Paste your sandbox key"></label><button class="primary">Connect sandbox</button></form><p class="hint">Connecting starts polling for this tenant. You can pause it by disconnecting.</p>`
           : `<p>${rows.length} conversations loaded. The feed has ${sync.total} open NDRs. Use the sync control to load additional pages.</p>${button('disconnect', 'Disconnect sandbox', 'unplug')}`,
       )
       break

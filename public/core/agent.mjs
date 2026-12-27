@@ -1,4 +1,5 @@
 import { say, languages, detect } from './words.mjs'
+import { deliveryCues } from './cues.mjs'
 import {
   classify,
   promise,
@@ -7,6 +8,7 @@ import {
   refusal,
   payment,
   confirm,
+  dayAt,
   timing,
   address,
   validDate,
@@ -195,7 +197,7 @@ export async function turn(c, text, io, now = Date.now()) {
     c.draft = {}
     return send('unchanged')
   }
-  const { date, slot } = timing(s, now)
+  let { date, slot } = timing(s, now)
   const isAddress =
     /address|landmark|near |pincode|pin code|ke paas|पता|पिनकोड|முகவரி|பின்கோடு|\b\d{5,7}\b/i.test(s)
   let action =
@@ -208,17 +210,69 @@ export async function turn(c, text, io, now = Date.now()) {
           : date || slot || /reschedule|redeliver|re-?attempt|try again/i.test(s)
             ? 'reattempt'
             : predicted
-  if (action === 'redirect') {
-    if (old.action === 'address_update' || (c.reason === 'ADDRESS_ISSUE' && /\d/.test(s)))
-      action = 'address_update'
-    else if (yes && c.reason === 'COD_NOT_READY' && !old.action) return send('COD_NOT_READY')
-    else if (yes && c.reason === 'ADDRESS_ISSUE' && !old.action) return send('ADDRESS_ISSUE')
-    else if (yes) action = 'reattempt'
-    else {
-      c.draft = {}
-      c.misses = (c.misses || 0) + 1
-      return c.misses >= 3 ? handoff() : send('redirect')
+  if (
+    action === 'redirect' &&
+    (old.action === 'address_update' || (c.reason === 'ADDRESS_ISSUE' && /\d/.test(s)))
+  )
+    action = 'address_update'
+  if (action === 'redirect' && yes) {
+    if (c.reason === 'COD_NOT_READY' && !old.action) return send('COD_NOT_READY')
+    if (c.reason === 'ADDRESS_ISSUE' && !old.action) return send('ADDRESS_ISSUE')
+    action = 'reattempt'
+  }
+  // Groq can suggest a new draft or fill in missing timing. It cannot confirm
+  // anything, receive an address, or replace an explicit local day or slot.
+  const partial =
+    action === 'reattempt' &&
+    (!date || !slot) &&
+    /after|before|following|next day|breakfast|lunch|dinner|sunset|night|early|late|baad|pehle|raat|खाने|बाद|पहले|रात|பிறகு|வேலை|இரவு/i.test(
+      s,
+    )
+  if (
+    io.interpret &&
+    !yes &&
+    !isAddress &&
+    old.action !== 'address_update' &&
+    (action === 'redirect' || partial)
+  ) {
+    const cues = deliveryCues(s, c.last)
+    if (cues) {
+      let hint
+      try {
+        hint = await io.interpret(cues)
+      } catch {
+        /* Offline demo or provider unavailable. */
+      }
+      if (
+        hint?.intent === 'reattempt' &&
+        (hint.slot !== 'unknown' || hint.day !== 'unknown' || !partial)
+      ) {
+        action = 'reattempt'
+        const offset = ['today', 'tomorrow', 'day_after_tomorrow', 'in_three_days'].indexOf(hint.day)
+        if (!date && offset >= 0) date = dayAt(now, offset)
+        if (!slot && ['morning', 'afternoon', 'evening'].includes(hint.slot)) slot = hint.slot
+        log(c, 'Groq suggested another attempt', now)
+      } else if (!partial && ['prepaid', 'rto', 'handoff'].includes(hint?.intent)) {
+        log(
+          c,
+          {
+            prepaid: 'Groq suggested prepaid',
+            rto: 'Groq suggested a return',
+            handoff: 'Groq suggested desk review',
+          }[hint.intent],
+          now,
+        )
+        if (hint.intent === 'handoff') return handoff()
+        action = hint.intent
+      } else {
+        log(c, hint ? 'Groq inconclusive · local rules used' : 'Local rules used · AI unavailable', now)
+      }
     }
+  }
+  if (action === 'redirect') {
+    c.draft = {}
+    c.misses = (c.misses || 0) + 1
+    return c.misses >= 3 ? handoff() : send('redirect')
   }
   c.misses = 0
   if (!policy(c).actions.includes(action) || (action === 'prepaid' && c.mode !== 'COD')) return handoff()

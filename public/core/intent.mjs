@@ -1,5 +1,5 @@
 // Nearest-neighbour intent model. Character trigrams handle spelling variants
-// across scripts. Inputs are ephemeral and never sent over the network.
+// across scripts. This classifier always runs locally.
 const training = {
   prepaid: [
     'switch me to online payment',

@@ -1,4 +1,5 @@
 import { ServiceError } from '../lib/tms.mjs'
+import { interpret } from '../lib/groq.mjs'
 import { digest, read, change } from '../lib/store.mjs'
 import { start, act, poll, sweep, maintain, scopeFor, listCases, tenant } from '../lib/service.mjs'
 
@@ -57,6 +58,9 @@ export default async function handler(req, res) {
       return send({ ok: true })
     }
     const b = post ? await body(req) : {}
+    if (post && path === '/api/demo/intent') {
+      return send({ hint: await interpret(b, { demo: true }) })
+    }
     if (post && path === '/api/channel') {
       const [id, until, sig] = String(b.ticket || '').split('.')
       const scope = scopeFor(id)

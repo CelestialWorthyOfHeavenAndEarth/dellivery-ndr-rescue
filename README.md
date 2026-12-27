@@ -13,7 +13,15 @@ Recover a failed delivery in English, Hindi, Hinglish or Tamil. Customers can co
 
 The demo uses 32 fictional conversations in browser storage. It simulates serviceability and writes. Do not enter personal data. **Demo data → Connect sandbox** switches to the hosted [Dellivery test API](https://d2fx6o52qv8n2b.cloudfront.net/). It accepts a sandbox key, imports the first page and starts an eight-hour polling session. Disconnect to stop polling sooner. Use **Open AWB** to load a specific shipment. The link icon beside **Customer chat** copies a private 24-hour chat URL for a second device. Anyone holding that link can act as the customer. No SMS or WhatsApp notifications are sent.
 
-## Run locally
+## Groq interpretation
+
+Set `GROQ_API_KEY` in `.env.local` or as a Sensitive Production variable in Vercel, then redeploy. The server uses `openai/gpt-oss-20b` with [strict structured output](https://console.groq.com/docs/structured-outputs). Try a new unreachable conversation with `Could the driver swing by the following day after lunch?` or `Could I settle the bill electronically instead?`. The timeline records a Groq suggestion when the model contributes. The first message creates a proposal. Confirm separately to authorize the TMS write.
+
+Groq receives only recognized delivery words and an enumerated question type. Unknown words become redaction markers. Messages containing numbers, links or address cues skip the model. No transcript, name, AWB, credential, address or landmark field is included. This intentionally lossy filter can increase clarification or handoffs. Replies use reviewed English, Hindi, Hinglish and Tamil templates. STOP, takeover, concessions, addresses, explicit slots and confirmation run locally.
+
+The shared allowance is 6 requests per rolling minute and 80 per rolling day. The anonymous demo is further limited to 2 per minute and 12 per day. These are application limits selected below the documented [Groq free-plan limits](https://console.groq.com/docs/rate-limits), which may change. Provider errors, quota exhaustion and a five-second timeout fall back to local rules. There are no paid upgrades or voice calls in this integration. The free plan is appropriate for a pilot, with capacity dependent on the Groq account. The 300-example replay runs locally without spending this quota.
+
+## Local setup
 
 Use Node 24. The runtime uses built-in modules. Development dependencies reproduce the bundled font and icons with `node scripts/assets.mjs`.
 
@@ -55,6 +63,7 @@ The second hook returns `{"messages":[{"text":"..."}]}` after processing. Send t
 | Replay the pilot pack | Extract `sample_conversations.jsonl` locally and run `node scripts/eval.mjs path/to/sample_conversations.jsonl` |
 | Five real TMS outcomes | Start the local server, then run `npm run smoke -- --fresh` |
 | Pagination, private chat and takeover | `node scripts/desk-smoke.mjs --fresh` |
+| Groq paraphrase, confirmation and TMS read-back | `node scripts/groq-smoke.mjs --fresh` with a configured server key |
 | Test a deployment | Pass its base URL as the first argument after either smoke script's filename. Use only your own trusted deployment. |
 
 Live checks create **new shipments and change their sandbox records**. Use a disposable tenant. The `--fresh` option provisions an isolated test tenant without printing or saving its key. Omit it to supply your own disposable `TMS_API_KEY`. The sandbox may reuse the same phone across different newly generated AWBs, so a prior STOP can legitimately suppress the next opening. The suite runs opt-out last and checks that a later shipment for the same contact stays silent.
