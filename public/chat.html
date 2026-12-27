@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <title>Dellivery · Delivery support</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="/favicon.svg" />
+  </head>
+  <body>
+    <dialog class="phone" open>
+      <div class="modalHead"><h2>Dellivery</h2></div>
+      <div id="order" class="customerInfo">Loading your chat…</div>
+      <div id="messages" class="messages" aria-live="polite"></div>
+      <form id="send" class="composer" hidden>
+        <input
+          required
+          aria-label="Message"
+          placeholder="Type a message…"
+          maxlength="1000"
+          autocomplete="off"
+        />
+        <button class="send" aria-label="Send message">
+          <svg class="i" width="19" height="19"><use href="/icons.svg#send-horizontal" /></svg>
+        </button>
+      </form>
+      <small id="status" role="status"></small>
+    </dialog>
+    <script type="module" src="/chat.js"></script>
+  </body>
+</html>

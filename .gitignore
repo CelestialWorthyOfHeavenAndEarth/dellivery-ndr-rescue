@@ -1,0 +1,14 @@
+/ndr-rescue/
+/node_modules/
+/.vercel/
+/work/
+/.env*
+!.env.example
+*.log
+*.sqlite*
+*.jsonl
+*.zip
+.DS_Store
+.vscode/
+.idea/
+/core/

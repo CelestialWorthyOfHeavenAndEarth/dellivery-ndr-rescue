@@ -1,0 +1,13 @@
+ndr-rescue
+work
+.env*
+*.log
+*.sqlite*
+*.jsonl
+*.zip
+test
+docs
+.git
+.github
+node_modules
+/core

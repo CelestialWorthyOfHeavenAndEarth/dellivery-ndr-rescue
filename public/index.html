@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dellivery · NDR Rescue</title>
+    <meta
+      name="description"
+      content="Manage delivery exceptions, speak with customers and review TMS changes."
+    />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <div class="brand">
+          <img src="/favicon.svg" alt="" width="32" height="32" />Dellivery <em>NDR Rescue</em>
+        </div>
+        <nav id="nav"></nav>
+        <div class="account">
+          <button id="source" data-do="source"></button
+          ><button class="icononly" data-do="help" aria-label="Help" id="help"></button
+          ><span class="initials">OP</span>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <h1 id="title">Rescue inbox</h1>
+          <span id="live"></span>
+        </div>
+        <div class="actions">
+          <button data-do="refresh" class="outline" id="refresh"></button
+          ><button data-do="add" class="primary" id="add"></button>
+        </div>
+      </div>
+      <div id="metrics"></div>
+      <section class="workspace" id="workspace">
+        <aside class="queue">
+          <div class="tools">
+            <div class="search">
+              <span id="searchIcon"></span
+              ><input
+                id="search"
+                type="search"
+                placeholder="Search name or AWB"
+                aria-label="Search name or AWB"
+              />
+            </div>
+            <button
+              class="outline"
+              id="filter"
+              aria-label="Filter conversations"
+              data-do="filter"
+            ></button>
+          </div>
+          <div class="tabs" id="tabs"></div>
+          <div id="list"></div>
+        </aside>
+        <section class="thread" id="thread"></section>
+        <aside class="details" id="details"></aside>
+      </section>
+      <section id="analysis" hidden></section>
+    </main>
+    <dialog id="modal"></dialog>
+    <div role="status" id="toast" hidden></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
