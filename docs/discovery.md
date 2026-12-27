@@ -16,7 +16,7 @@ The customer needs a clear choice in their own language. The desk needs a queue,
 | Protect | STOP suppresses all chats for that contact in the tenant immediately and queues opt-out. No discounts, refunds or free shipping. Close abuse politely. Offer staff help for uncertain requests. |
 | Escalate | One reminder after 30 silent minutes. Queue for the desk after 60 more minutes of silence. These timings are pilot assumptions. An operator can take over, reply and resume automation. |
 
-The channel is a WhatsApp-style web chat. The pilot excludes real WhatsApp template approval, collecting money, automated calls, courier dispatch changes beyond documented endpoints, commercial concessions and identity adjudication. The sandbox cannot prove that a payment cleared or a parcel arrived. A production rollout needs an approved outbound channel, operator SSO and retention policy.
+The channel is a WhatsApp-style web chat. The pilot excludes real WhatsApp template approval, collecting money, production-wide phone outreach, courier dispatch changes beyond documented endpoints, commercial concessions and identity adjudication. The sandbox cannot prove that a payment cleared or a parcel arrived. A production rollout needs an approved outbound channel, operator SSO and retention policy.
 
 ## Four-week scorecard
 

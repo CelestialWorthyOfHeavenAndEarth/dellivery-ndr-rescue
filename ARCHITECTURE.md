@@ -36,7 +36,7 @@ The browser serves an operator inbox and a separate customer chat. The public si
 
 ### Ingestion
 
-Connecting a sandbox key fetches the first 50 open NDRs and starts a polling session. Manual sync reads the next page. Scheduled maintenance fetches up to ten pages per active tenant per tick. A null cursor restarts the sweep. Overlapping pages are safe because the ID is derived from the tenant, AWB and NDR. A changing upstream list can skip rows until a later pass. Opening an AWB directly fetches it immediately if a conversation is not already active. Eval-only tenants do not import unrelated shipments.
+Connecting a sandbox key fetches the first 50 open NDRs and starts a polling session. Manual sync reads the next page. Scheduled maintenance fetches up to five pages and four due carrier checks per active tenant per tick. A null cursor restarts the sweep. Overlapping pages are safe because the ID is derived from the tenant, AWB and NDR. A changing upstream list can skip rows until a later pass. Opening an AWB directly fetches it immediately if a conversation is not already active. Eval-only tenants do not import unrelated shipments.
 
 ### Conversation policy
 
@@ -60,4 +60,10 @@ Every call, including a retry, reserves one of 30 slots in a rolling 60.5-second
 - The application never passes stored customer fields or transcripts to a model or prints transcripts, request bodies, tokens or upstream response details. Groq receives only allowlisted delivery words and an enumerated question type for ambiguous requests. Unknown words are redacted. Numeric, link and address cues bypass the model. A lossy filter can miss meaning, so every proposed action still needs a separate locally recognized confirmation. Authenticated operators can see customer text to resolve the case.
 - Desk credentials are scoped to a tenant and expire after eight hours. Disconnect pauses polling. A customer link is a 24-hour bearer capability kept in the URL fragment. It exposes that chat, brand and the last four AWB characters. Keep it private. The eval ID is also a capability. Disable the eval flag outside evaluation.
 - This is a sandbox pilot. A production deployment should replace the shared-key desk login with per-operator SSO and audit identities, rate-limit inbound traffic at the edge, enforce retention and deletion, and split the per-tenant snapshot into per-case rows with an indexed outbox. One compressed snapshot is convenient at pilot scale but grows with history and increases contention. The single-process demo uses local storage and must only receive fictional data.
-- GitHub Actions invokes `/api/tick` every five minutes when scheduled runs are available. Scheduling delays, provider outages and usage limits can delay reminders. The web channel displays outbound messages in the chat. It does not send real phone notifications or place calls.
+- GitHub Actions invokes `/api/tick` every five minutes when scheduled runs are available. Scheduling delays, provider outages and usage limits can delay reminders. The web channel displays outbound messages in the chat. The optional voice adapter targets a single consenting test recipient and is off by default.
+
+## Operations and reconciliation
+
+Each tenant has an encrypted policy map and a renewable work schedule. A worker reserves a three-minute lease before processing due tasks. A crash leaves a bounded delay. Manual and scheduled retries claim the case revision before calling the TMS, reuse the pending operation key and block expired dates. Disconnect stops feed imports, automatic carrier checks and voice dispatch. Acknowledged actions are tracked separately from subsequent carrier evidence.
+
+The optional Twilio adapter reserves one call per eligible test NDR, verifies signed form posts and checks the call ID, expected step and timeout. A voice reply enters the same state machine as chat. A human takeover or chat reply ends voice processing. See the [operator guide](docs/operations.md) for consent and pricing boundaries, failure handling and measurement assumptions.

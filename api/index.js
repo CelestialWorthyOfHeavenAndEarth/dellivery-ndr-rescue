@@ -1,7 +1,20 @@
 import { ServiceError } from '../lib/tms.mjs'
 import { interpret } from '../lib/groq.mjs'
 import { digest, read, change } from '../lib/store.mjs'
-import { start, act, poll, sweep, maintain, scopeFor, listCases, tenant } from '../lib/service.mjs'
+import {
+  start,
+  act,
+  poll,
+  sweep,
+  maintain,
+  scopeFor,
+  listCases,
+  tenant,
+  setPolicy,
+  checkShipment,
+  handleVoice,
+} from '../lib/service.mjs'
+import { phoneEnabled } from '../lib/voice.mjs'
 
 async function body(req) {
   if (!req.headers['content-type']?.includes('application/json'))
@@ -56,6 +69,15 @@ export default async function handler(req, res) {
         throw new ServiceError(401, 'Unauthorized')
       await maintain()
       return send({ ok: true })
+    }
+    const voice = path.match(/^\/api\/voice\/([0-6])$/)
+    if (post && voice) {
+      const xml = await handleVoice(req, Number(voice[1]))
+      res.writeHead(200, {
+        'Content-Type': 'application/xml;charset=utf-8',
+        'Cache-Control': 'no-store',
+      })
+      return res.end(xml)
     }
     const b = post ? await body(req) : {}
     if (post && path === '/api/demo/intent') {
@@ -120,14 +142,19 @@ export default async function handler(req, res) {
     if (path === '/api/desk') {
       const scope = session(req)
       if (post) {
-        if (b.op === 'sync' || b.op === 'start') {
+        if (b.op === 'policy') await setPolicy(scope, b.brand, b.policy)
+        else if (b.op === 'sync' || b.op === 'start') {
           const { value } = await read(scope)
           if (b.op === 'sync') await poll(value.key)
           else return send({ id: (await start(value.key, b.awb)).id })
         } else {
-          if (scopeFor(b.id) !== scope || b.op === 'timer')
+          if (
+            scopeFor(b.id) !== scope ||
+            !['customer', 'take', 'release', 'reply', 'close', 'retry', 'check'].includes(b.op)
+          )
             throw new ServiceError(403, 'Unknown conversation')
-          await act(b.id, b.op, b.text)
+          if (b.op === 'check') await checkShipment(b.id)
+          else await act(b.id, b.op, b.text)
         }
       }
       const state = await sweep(scope)
@@ -136,6 +163,11 @@ export default async function handler(req, res) {
         next: state.next,
         total: state.total,
         synced: state.synced,
+        rules: state.rules || {},
+        polling: !!state.poll,
+        workerAt: state.workerAt,
+        workerFailed: state.workerFailed,
+        voiceEnabled: phoneEnabled() && state.key === process.env.VOICE_TMS_API_KEY,
       })
     }
     return send({ error: 'Route not found' }, 404)

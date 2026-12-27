@@ -57,7 +57,7 @@ export const fake = {
   async checkpoint() {},
 }
 export const save = (rows) => localStorage.setItem(storage, JSON.stringify(rows))
-export function make(i, at, reason = Object.keys(reasons)[i % 5], lang = 'en') {
+export function make(i, at, reason = Object.keys(reasons)[i % 5], lang = 'en', brand, rules) {
   const awb = 'DLV' + (4281796352 + i * 317)
   const e = {
     awb,
@@ -65,12 +65,12 @@ export function make(i, at, reason = Object.keys(reasons)[i % 5], lang = 'en') {
     attempted_at: new Date(at - 120000).toISOString(),
     city: cities[i % 8],
     customer: { name: names[i % names.length], preferred_language: lang },
-    brand: brands[i % 7],
+    brand: brand || brands[i % 7],
     attempt_no: 1 + (i % 2),
     cod_amount: [1299, 899, 1499, 599, 1899, 799, 1199][i % 7],
     reason_code: reason,
   }
-  return openCase(e, awb, at)
+  return openCase(e, awb, at, false, rules)
 }
 export function nextDay(at = Date.now()) {
   return validDate(dayAt(at, 1), at) ? 'Tomorrow' : 'Day after tomorrow'

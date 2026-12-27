@@ -28,6 +28,17 @@ try {
   const b = await request('desk', { op: 'sync' })
   assert.ok(a.cases.length >= 50 && b.cases.length > a.cases.length)
   assert.ok(!JSON.stringify(b).includes(key))
+  assert.equal(b.polling, true)
+  const brand = b.cases[0].brand
+  const policy = {
+    tone: 'concise',
+    languages: ['en', 'hi', 'ta', 'hinglish'],
+    actions: ['reattempt', 'address_update', 'rto'],
+  }
+  const saved = await request('desk', { op: 'policy', brand, policy })
+  assert.deepEqual(saved.rules[brand], policy)
+  assert.ok(saved.cases.filter((c) => c.brand === brand).every((c) => c.policy?.tone === 'concise'))
+  console.log('Brand settings persisted within test tenant')
   console.log('Pagination and session isolation OK')
   const { id } = await request('desk', { op: 'start', awb: e.awb })
   const { ticket } = await request('link', { id })
@@ -43,6 +54,10 @@ try {
   if (done.status !== 'rescued')
     throw Error('No confirmed outcome. Check the IST date and Sunday exclusion.')
   assert.equal((await tms.shipment(e.awb)).next_attempt.slot, 'evening')
+  const checked = (await request('desk', { op: 'check', id })).cases.find((c) => c.id === id)
+  assert.ok(checked.scan?.checked && !checked.scan?.error)
+  assert.equal(checked.scan.final, undefined)
+  console.log('Carrier reconciliation kept the scheduled re-attempt open for a later scan')
   console.log('Customer link, human takeover, Hindi confirmation and TMS read-back OK')
 } finally {
   await request('logout', {})

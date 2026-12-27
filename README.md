@@ -11,7 +11,13 @@ Recover a failed delivery in English, Hindi, Hinglish or Tamil. Customers can co
 3. Choose **Take over** on an active case, send an operator reply, then switch back with **Resume AI**. Try `STOP` on a separate conversation.
 4. Open **Performance** to inspect the rescue denominator and modelled cost.
 
-The demo uses 32 fictional conversations in browser storage. It simulates serviceability and writes. Do not enter personal data. **Demo data → Connect sandbox** switches to the hosted [Dellivery test API](https://d2fx6o52qv8n2b.cloudfront.net/). It accepts a sandbox key, imports the first page and starts an eight-hour polling session. Disconnect to stop polling sooner. Use **Open AWB** to load a specific shipment. The link icon beside **Customer chat** copies a private 24-hour chat URL for a second device. Anyone holding that link can act as the customer. No SMS or WhatsApp notifications are sent.
+The demo uses 32 fictional conversations in browser storage. It simulates serviceability and writes. Do not enter personal data. **Demo data → Connect sandbox** switches to the hosted [Dellivery test API](https://d2fx6o52qv8n2b.cloudfront.net/). It accepts a sandbox key, imports the first page and starts polling until you disconnect. The desk login expires after eight hours. Use **Open AWB** to load a specific shipment. The link icon beside **Customer chat** copies a private 24-hour chat URL for a second device. Anyone holding that link can act as the customer. No SMS or WhatsApp notifications are sent.
+
+## Operations and voice
+
+Open **Operations** to edit brand settings, simulate a failed write and retry it, or try a browser voice call. The optional Twilio adapter is disabled by default and limited to a configured test shipment and consenting phone. **Performance → Simulate carrier updates** shows how final delivery, RTO, payment and re-attempt metrics change with later evidence. See the [operator guide](docs/operations.md) for setup, limits and recovery procedures.
+
+The automated suite includes 42 new synthetic multilingual cases outside the pilot pack. The initial run passed 32 of 42. All 42 passed after fixing ambiguous alternatives, negated requests and opt-outs. These are regression examples after tuning. They cannot establish hidden-test accuracy.
 
 ## Groq interpretation
 
@@ -19,7 +25,7 @@ Set `GROQ_API_KEY` in `.env.local` or as a Sensitive Production variable in Verc
 
 Groq receives only recognized delivery words and an enumerated question type. Unknown words become redaction markers. Messages containing numbers, links or address cues skip the model. No transcript, name, AWB, credential, address or landmark field is included. This intentionally lossy filter can increase clarification or handoffs. Replies use reviewed English, Hindi, Hinglish and Tamil templates. STOP, takeover, concessions, addresses, explicit slots and confirmation run locally.
 
-The shared allowance is 6 requests per rolling minute and 80 per rolling day. The anonymous demo is further limited to 2 per minute and 12 per day. These are application limits selected below the documented [Groq free-plan limits](https://console.groq.com/docs/rate-limits), which may change. Provider errors, quota exhaustion and a five-second timeout fall back to local rules. There are no paid upgrades or voice calls in this integration. The free plan is appropriate for a pilot, with capacity dependent on the Groq account. The 300-example replay runs locally without spending this quota.
+The shared allowance is 6 requests per rolling minute and 80 per rolling day. The anonymous demo is further limited to 2 per minute and 12 per day. These are application limits selected below the documented [Groq free-plan limits](https://console.groq.com/docs/rate-limits), which may change. Provider errors, quota exhaustion and a five-second timeout fall back to local rules. The optional telephone adapter is separate and disabled by default. The free plan is appropriate for a pilot, with capacity dependent on the Groq account. The 300-example replay runs locally without spending this quota.
 
 ## Local setup
 

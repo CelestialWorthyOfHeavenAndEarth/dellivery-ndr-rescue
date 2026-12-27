@@ -17,6 +17,6 @@ jobs:
         env:
           SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl --fail --silent --show-error --max-time 175 \
+          curl --fail --silent --show-error --retry 2 --retry-delay 5 --retry-max-time 40 --max-time 175 \
             -H "Authorization: Bearer $SECRET" \
             https://dellivery-ndr-rescue-snowy-three.vercel.app/api/tick

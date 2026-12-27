@@ -1,6 +1,11 @@
 import { samples, save, fake, reasons, languages, make, nextDay } from './demo.js'
 import { operate, metrics } from './core/ops.mjs'
-import { turn } from './core/agent.mjs'
+import { turn, deliver, log, timer, validatePolicy } from './core/agent.mjs'
+import { applyScan } from './core/outcomes.mjs'
+import { voicePrompt } from './core/voice.mjs'
+import { panel, results, evidence, brandList, policyForm, silence, speak, listen } from './operations.js'
+const rulesKey = 'rescue.demo.policies'
+let voiceId = ''
 
 const $ = (id) => document.getElementById(id)
 const esc = (v) =>
@@ -256,16 +261,20 @@ function renderThread() {
   <dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
   <div class="issue">${icon('circle-alert', 16)}${esc(reasons[c.reason])}</div></div>
   ${summary ? `<div class="section proposal"><h3>${icon('clipboard-list', 18)}${c.outcome ? 'Outcome' : 'Proposed action'}</h3><strong>${summary}</strong>${d.date ? `<p>${esc(d.date)} · ${esc(d.slot)}</p>` : ''}<span>${c.outcome ? (mode === 'demo' ? 'Simulated TMS' : 'TMS acknowledged') : c.pending ? 'Syncing' : d.ready ? 'Awaiting confirmation' : 'Collecting details'}</span></div>` : ''}
+  ${evidence(c, mode === 'demo')}
   <div class="section history"><h3>${icon('history', 18)}Timeline</h3>${events.map((e) => `<div class="event"><span>${esc(e.name)}</span><time title="${new Date(e.at).toLocaleString('en-IN')}">${time(e.at)}</time></div>`).join('')}</div>`
 }
 function render() {
   $('nav').innerHTML =
     button('inbox', 'Inbox', 'inbox', page === 'inbox' ? 'activeNav' : '') +
-    button('stats', 'Performance', 'chart-no-axes-combined', page === 'stats' ? 'activeNav' : '')
+    button('stats', 'Performance', 'chart-no-axes-combined', page === 'stats' ? 'activeNav' : '') +
+    button('operations', 'Operations', 'sliders-horizontal', page === 'operations' ? 'activeNav' : '')
   $('source').innerHTML =
     icon('database', 15) + (mode === 'demo' ? 'Demo data' : 'TMS sandbox') + icon('chevron-down', 14)
   $('help').innerHTML = icon('circle-help', 20)
-  $('title').textContent = page === 'inbox' ? 'Rescue inbox' : 'Performance'
+  $('title').textContent = { inbox: 'Rescue inbox', stats: 'Performance', operations: 'Operations' }[
+    page
+  ]
   $('live').innerHTML = `<span class="pulse"></span>${mode === 'demo' ? 'Simulation' : 'Live'}`
   $('refresh').innerHTML =
     icon('refresh-cw', 16) + (mode === 'demo' ? 'Refresh' : sync.next ? 'Load next 50' : 'Sync TMS')
@@ -274,6 +283,8 @@ function render() {
   $('filter').innerHTML = icon('sliders-horizontal', 17)
   $('workspace').hidden = page !== 'inbox'
   $('analysis').hidden = page !== 'stats'
+  $('operations').hidden = page !== 'operations'
+  if (page === 'operations') $('operations').innerHTML = panel(rows, sync, mode === 'demo')
   renderMetrics()
   renderList()
   renderThread()
@@ -286,6 +297,7 @@ function analytics() {
     return `<div class="section"><h2>${title}</h2>${entries.map(([name, n]) => `<div class="barrow"><span>${esc(name)}</span><div><i style="width:${(100 * n) / (rows.length || 1)}%"></i></div><b>${n}</b></div>`).join('')}</div>`
   }
   $('analysis').innerHTML =
+    results(rows, mode === 'demo') +
     panel(
       'Failure reasons',
       Object.entries(reasons).map(([k, v]) => [v, rows.filter((c) => c.reason === k).length]),
@@ -342,7 +354,7 @@ function clear() {
 async function refresh() {
   if (mode === 'demo') {
     rows = await samples()
-    sync = {}
+    sync = { rules: JSON.parse(localStorage.getItem(rulesKey) || '{}') }
   } else {
     sync = await api('desk')
     rows = sync.cases
@@ -377,8 +389,159 @@ async function sendOp(op, text = '', caseId = id) {
   rows.sort((a, b) => last(b) - last(a))
   render()
 }
+function voiceView(c) {
+  const active = !final(c) && !['human', 'needs_ops'].includes(c.status)
+  const prompt =
+    c.status === 'opted_out'
+      ? 'Opted out'
+      : c.messages.some((m) => m.from === 'customer')
+        ? c.messages.at(-1).text
+        : voicePrompt(c.lang)
+  modal(
+    'Voice demo',
+    `<div class="voicebox"><strong>${active ? 'Call connected' : 'Call ended'} · ${languages[c.lang]}</strong>
+    <p>${esc(prompt)}</p>${
+      active
+        ? `<div class="actions">${button('repeat', 'Replay', 'refresh-cw')}${button('listen', 'Speak', 'messages-square')}</div>
+    <small id="voiceState">Your browser may process audio remotely. Use fictional replies only.</small>`
+        : ''
+    }</div>
+    ${
+      active
+        ? `<form data-form="voice"><label>Review or type your reply<input id="spoken" name="text" required maxlength="300" placeholder="Tomorrow after lunch" autocomplete="off"></label>
+    <div class="actions"><button class="primary">Send reply</button>${button('hangup', 'End call', '')}</div></form>`
+        : button('inspect', 'View timeline', 'history').replace(
+            'data-do=',
+            `data-val="${esc(c.id)}" data-do=`,
+          )
+    }`,
+  )
+  if (c.status !== 'opted_out') speak(c.lang, prompt)
+}
+function hangup() {
+  silence()
+  const c = rows.find((c) => c.id === voiceId)
+  voiceId = ''
+  if (!c || mode !== 'demo') return
+  if (!final(c) && c.status !== 'human') {
+    c.status = 'needs_ops'
+    c.due = null
+    c.draft = {}
+  }
+  c.voice.stage = 'ended'
+  log(c, 'Simulated call ended')
+  save(rows)
+  render()
+}
 async function handle(action, value) {
   switch (action) {
+    case 'brand':
+      modal(value + ' policy', policyForm(value, sync.rules))
+      break
+    case 'inspect':
+      if ($('modal').open) $('modal').close()
+      clear()
+      page = 'inbox'
+      id = value
+      $('workspace').classList.add('reading')
+      render()
+      break
+    case 'check':
+    case 'retry': {
+      const c = rows.find((c) => c.id === value)
+      if (!c) return
+      if (mode === 'demo') {
+        if (action !== 'retry' || !c.pending) return
+        log(c, 'Operator requested retry')
+        await deliver(c, fake)
+        save(rows)
+        await refresh()
+      } else {
+        sync = await api('desk', { op: action, id: value })
+        rows = sync.cases
+        render()
+      }
+      const row = rows.find((r) => r.id === value)
+      if ($('modal').open) $('modal').close()
+      toast(
+        action === 'check'
+          ? row.scan?.error
+            ? 'Check deferred'
+            : 'Carrier status checked'
+          : row.rejected
+            ? 'TMS rejected the update · review required'
+            : row.pending
+              ? 'Still awaiting TMS'
+              : 'Update acknowledged',
+      )
+      break
+    }
+    case 'demo-scans': {
+      if (mode !== 'demo') return
+      let n = 0
+      for (const c of rows.filter((c) => c.resolved && !c.scan && c.outcome !== 'opt_out')) {
+        n++
+        const status = c.outcome === 'rto' || n % 6 === 0 ? 'RETURNED_TO_ORIGIN' : 'DELIVERED'
+        applyScan(c, {
+          status,
+          payment_status: c.outcome === 'prepaid' && status === 'DELIVERED' ? 'PAID' : 'UNKNOWN',
+          timeline: [
+            { event: 'REATTEMPT_SCHEDULED' },
+            { event: status === 'DELIVERED' ? 'DELIVERED' : 'DELIVERY_FAILED' },
+          ],
+        })
+      }
+      save(rows)
+      render()
+      toast(n + ' simulated outcomes added')
+      break
+    }
+    case 'failure-demo': {
+      if (mode !== 'demo') return
+      const c = make(rows.length, Date.now() - 60000, 'CUSTOMER_NOT_REACHABLE', 'en', 'Training')
+      await turn(c, nextDay() + ' afternoon', fake)
+      await turn(c, 'yes', {
+        ...fake,
+        write: async () => {
+          throw Error('Simulated timeout')
+        },
+      })
+      rows.unshift(c)
+      save(rows)
+      render()
+      toast('Sample update queued for recovery')
+      break
+    }
+    case 'voice-demo':
+      if (mode === 'demo')
+        modal(
+          'Simulate a follow-up',
+          `<p>Skip ahead 90 minutes after a missed delivery. Answer a simulated call in this browser after one unanswered reminder.</p><form data-form="ring">${select('lang', 'Call language', languages)}<button class="primary">Answer demo call</button></form>`,
+        )
+      break
+    case 'repeat':
+      voiceView(rows.find((r) => r.id === voiceId))
+      break
+    case 'listen': {
+      const c = rows.find((r) => r.id === voiceId)
+      if (!c) return
+      const status = $('voiceState'),
+        field = $('spoken')
+      status.textContent = 'Listening…'
+      listen(
+        c.lang,
+        (text) => {
+          field.value = text
+          status.textContent = 'Check the transcript, then send your reply.'
+        },
+        (err) => (status.textContent = err),
+      )
+      break
+    }
+    case 'hangup':
+      $('modal').close()
+      break
+    case 'operations':
     case 'stats':
     case 'inbox':
       page = action
@@ -412,7 +575,7 @@ async function handle(action, value) {
     case 'add':
       modal(
         mode === 'demo' ? 'New simulation' : 'Open shipment',
-        `<form data-form="start">${mode === 'demo' ? select('reason', 'Failure reason', reasons) + select('lang', 'Opening language', languages) : '<label>AWB<input name="awb" placeholder="Shipment tracking number" required maxlength="80"></label>'}<button class="primary">Start conversation</button></form>`,
+        `<form data-form="start">${mode === 'demo' ? select('reason', 'Failure reason', reasons) + select('lang', 'Opening language', languages) + select('brand', 'Brand', Object.fromEntries(brandList(rows).map((b) => [b, b]))) : '<label>AWB<input name="awb" placeholder="Shipment tracking number" required maxlength="80"></label>'}<button class="primary">Start conversation</button></form>`,
       )
       break
     case 'filter':
@@ -511,6 +674,52 @@ document.addEventListener('submit', (e) => {
     op = f.dataset.form,
     values = Object.fromEntries(new FormData(f))
   task(async () => {
+    if (op === 'policy') {
+      const data = new FormData(f)
+      const p = validatePolicy({
+        tone: values.tone,
+        languages: data.getAll('languages'),
+        actions: data.getAll('actions'),
+      })
+      if (!p) throw Error('Select at least one language.')
+      if (mode === 'demo') {
+        sync.rules[values.brand] = p
+        localStorage.setItem(rulesKey, JSON.stringify(sync.rules))
+        for (const c of rows.filter((r) => r.brand === values.brand && !final(r) && !r.pending)) {
+          c.policy = p
+          if (!p.languages.includes(c.lang) || (c.draft.action && !p.actions.includes(c.draft.action))) {
+            c.draft = {}
+            c.due = null
+            if (c.status !== 'human') c.status = 'needs_ops'
+            log(c, 'Assigned to desk · brand policy changed')
+          }
+        }
+        save(rows)
+      } else await api('desk', { op: 'policy', brand: values.brand, policy: p })
+      await refresh()
+      toast('Brand policy saved')
+    }
+    if (op === 'ring' && mode === 'demo') {
+      const start = Date.now() - 5400000
+      const c = make(rows.length, start, 'CUSTOMER_NOT_REACHABLE', values.lang, 'Training')
+      timer(c, start + 1800000)
+      timer(c, start + 5400000)
+      c.status = 'active'
+      c.voice = { stage: 'speaking' }
+      log(c, 'Simulated outbound call answered')
+      rows.unshift(c)
+      voiceId = c.id
+      save(rows)
+      render()
+      voiceView(c)
+      return
+    }
+    if (op === 'voice' && mode === 'demo') {
+      if (!values.text?.trim()) return
+      await sendOp('customer', values.text.trim(), voiceId)
+      voiceView(rows.find((r) => r.id === voiceId))
+      return
+    }
     if (op === 'reply' || op === 'customer') {
       const input = f.querySelector('input')
       if (input.value.trim()) await sendOp(op, input.value.trim(), f.dataset.id)
@@ -532,7 +741,7 @@ document.addEventListener('submit', (e) => {
       clear()
       page = 'inbox'
       if (mode === 'demo') {
-        const c = make(rows.length, Date.now(), values.reason, values.lang)
+        const c = make(rows.length, Date.now(), values.reason, values.lang, values.brand, sync.rules)
         rows.unshift(c)
         save(rows)
         id = c.id
@@ -547,6 +756,7 @@ document.addEventListener('submit', (e) => {
   })
 })
 $('modal').addEventListener('close', () => {
+  if (voiceId) hangup()
   chatId = ''
   chatSig = ''
 })
