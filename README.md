@@ -4,6 +4,27 @@
 
 Recover a failed delivery in English, Hindi, Hinglish or Tamil. Customers can correct an address, choose a slot, switch to a payment link or confirm a return. Operators can see the timeline, take over the chat and resume automation. Every TMS write uses a stable idempotency key.
 
+[Test logins](#test-logins) · [Feature status](#feature-status) · [Local setup](#local-setup) · [Environment template](.env.example) · [AI usage log](#ai-usage-log)
+
+## Test logins
+
+**The public demo requires no username, password or API key.** It starts with 32 fictional conversations in browser storage. Pincode checks and TMS writes are simulated in this mode. Use fictional information only.
+
+| What to test | How to access it |
+| --- | --- |
+| Operator console | Open the [live app](https://dellivery-ndr-rescue-snowy-three.vercel.app) and choose a shipment in **Inbox**. |
+| Customer chat | Select **Customer chat** on a shipment. No separate account is required. |
+| Connected TMS desk | Select **Demo data → Connect sandbox** and enter the disposable API key created below. |
+| Customer on a second device | In connected mode, use the link icon beside **Customer chat**. The private link grants access to that conversation for 24 hours. |
+
+To test real writes against the [Dellivery sandbox](https://d2fx6o52qv8n2b.cloudfront.net/), run this command in a private terminal and copy the returned `api_key` into **Connect sandbox**. Keep the key and customer links private.
+
+```sh
+curl -X POST https://d2fx6o52qv8n2b.cloudfront.net/v1/sandbox/tenants -H "Content-Type: application/json" -d '{"name":"NDR Rescue review"}'
+```
+
+Connecting imports the first page of shipments. Use **Open AWB** to load a specific shipment from the same tenant. The desk login expires after eight hours. Choose **Disconnect** when finished to stop background polling.
+
 ## Try it in two minutes
 
 1. Open **Customer chat** on the first demo conversation. Confirm the address or send a correction. Check the outcome and timeline.
@@ -11,7 +32,18 @@ Recover a failed delivery in English, Hindi, Hinglish or Tamil. Customers can co
 3. Choose **Take over** on an active case, send an operator reply, then switch back with **Resume AI**. Try `STOP` on a separate conversation.
 4. Open **Performance** to inspect the rescue denominator and modelled cost.
 
-The demo uses 32 fictional conversations in browser storage. It simulates serviceability and writes. Do not enter personal data. **Demo data → Connect sandbox** switches to the hosted [Dellivery test API](https://d2fx6o52qv8n2b.cloudfront.net/). It accepts a sandbox key, imports the first page and starts polling until you disconnect. The desk login expires after eight hours. Use **Open AWB** to load a specific shipment. The link icon beside **Customer chat** copies a private 24-hour chat URL for a second device. Anyone holding that link can act as the customer. No SMS or WhatsApp notifications are sent.
+## Feature status
+
+| Feature | Status | What reviewers can verify |
+| --- | --- | --- |
+| Multilingual conversation agent | Live | English, Hindi, Hinglish and Tamil web chat, with Groq for ambiguous replies and local fallback. No SMS or WhatsApp notifications are sent. |
+| TMS integration | Live with a sandbox key | Paginated polling, rate limiting, retries and idempotent writes for confirmed slots, addresses, payment links and returns. |
+| Safety and serviceability | Implemented | STOP suppression, filtered model input, restricted replies and pincode checks against the connected TMS. |
+| Ops console and brand settings | Live | Filters, takeover, shipment timelines, greeting style, language and action controls. |
+| Reminders and write recovery | Implemented | One reminder, escalation and safe retries. Scheduler delays can affect timing. |
+| Carrier outcomes and costs | Evidence-dependent | Connected mode reads later carrier scans. Demo scans are simulated. Cost per rescue and freight savings are estimates. |
+| Voice follow-up | Browser demo live | Speech playback and input depend on browser support. Twilio dialing is disabled and has only been tested with simulated provider responses. |
+| Evaluation | Live hooks and local replay | Both [evaluation endpoints](#automated-evaluation) are enabled. The local replay requires the pilot pack. |
 
 ## Operations and voice
 
@@ -89,6 +121,29 @@ At an **assumed ₹0.50 per outbound message**, 805 sends divided across 183 pos
 Vercel serves `public/` and rewrites API paths to `api/index.js`. Production uses the Vercel Marketplace Upstash Redis REST connection. Configure `KV_REST_API_URL`, `KV_REST_API_TOKEN`, a stable random `RESCUE_SECRET`, `ENABLE_EVAL=true` and a separate random `CRON_SECRET`. Set the same cron secret in GitHub Actions. For another deployment, update the repository guard and URL in `.github/workflows/maintenance.yml`. Deploy with `vercel deploy --prod`. Confirm `/api/health` and run the smoke checks.
 
 The local server runs maintenance every minute. The hosted scheduler requests a sweep every five minutes, subject to GitHub Actions delays. The desk refreshes every 15 seconds while visible. Production readiness gaps and the incident playbook are covered in [Architecture](ARCHITECTURE.md) and [Walkthrough](docs/walkthrough.md).
+
+## AI usage log
+
+I directed the development of Dellivery NDR Rescue and used AI-assisted engineering tools throughout the project.
+
+### My contributions
+
+- **Architecture design** — I chose Vercel to host the application and proposed using Groq’s free tier to interpret multilingual customer replies.
+- **Project scope** — I set implementation priorities based on the problem statement and evaluation criteria.
+- I reviewed gaps in the initial build and prioritized voice follow-ups, brand configuration, delivery analytics, multilingual testing and failure recovery.
+- I checked feature coverage and submission readiness against the competition requirements.
+
+### AI-assisted development
+
+I used OpenAI Codex to turn those decisions into working software. Codex assisted with implementation, debugging, service integration, automated tests, deployment and documentation. I reviewed progress, highlighted unfinished work and chose which improvements to implement next.
+
+### AI within the application
+
+Groq interprets ambiguous customer messages and suggests structured fields. Local rules enforce customer confirmation, pincode validation, opt-outs and TMS write authorization. If Groq is unavailable, the local conversation engine continues handling requests. The shipment timeline records model suggestions and fallback decisions.
+
+### Validation
+
+The implementation passed 73 automated tests, including 42 additional multilingual cases. A separate [local replay](#replay-results) passed all 300 supplied conversations. These results cover the tested examples. Hidden-test performance is unknown.
 
 ## Attribution
 
